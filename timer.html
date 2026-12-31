@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alerta de 5 Minutos</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      background: #f4f6f8;
+      color: #1f2937;
+      text-align: center;
+    }
+    .caixa {
+      background: #ffffff;
+      padding: 28px;
+      border-radius: 14px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+      max-width: 340px;
+      width: 90%;
+    }
+    .tempo {
+      font-size: 3rem;
+      font-weight: bold;
+      margin: 18px 0;
+    }
+    button {
+      padding: 10px 16px;
+      margin: 4px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 1rem;
+    }
+    .iniciar { background: #2563eb; color: #fff; }
+    .parar { background: #dc2626; color: #fff; }
+    .repetir-box {
+      margin-top: 14px;
+      font-size: 0.95rem;
+    }
+    .status {
+      margin-top: 14px;
+      font-size: 0.95rem;
+      color: #4b5563;
+    }
+  </style>
+</head>
+<body>
+  <div class="caixa">
+    <h1>Alerta de 5 min</h1>
+    <div id="tempo" class="tempo">05:00</div>
+    <button class="iniciar" onclick="iniciar()">Iniciar</button>
+    <button class="parar" onclick="parar()">Parar</button>
+    <div class="repetir-box">
+      <label>
+        <input type="checkbox" id="repetirAutomatico" checked />
+        Repetir automaticamente após acabar
+      </label>
+    </div>
+    <div id="status" class="status">Parado</div>
+  </div>
+
+  <script>
+    const DURACAO_SEGUNDOS = 5 * 60;
+    let restante = DURACAO_SEGUNDOS;
+    let intervalo = null;
+    let alertasDisparados = 0;
+
+    function tocarBipe() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 880;
+      gain.gain.value = 0.2;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.4);
+    }
+
+    function vibrarCelular() {
+      if (navigator.vibrate) {
+        navigator.vibrate([300, 150, 300]);
+      }
+    }
+
+    function atualizarTela() {
+      const min = String(Math.floor(restante / 60)).padStart(2, "0");
+      const seg = String(restante % 60).padStart(2, "0");
+      document.getElementById("tempo").textContent = `${min}:${seg}`;
+    }
+
+    function iniciar() {
+      if (intervalo) return;
+      const repetir = document.getElementById("repetirAutomatico").checked;
+      document.getElementById("status").textContent = repetir
+        ? "Rodando em ciclo de 5 min (mantenha a tela ativa)"
+        : "Rodando 1 ciclo de 5 min (mantenha a tela ativa)";
+
+      intervalo = setInterval(() => {
+        restante -= 1;
+        if (restante <= 0) {
+          alertasDisparados += 1;
+          tocarBipe();
+          vibrarCelular();
+
+          const deveRepetir = document.getElementById("repetirAutomatico").checked;
+          if (deveRepetir) {
+            restante = DURACAO_SEGUNDOS;
+            document.getElementById("status").textContent = `Alerta #${alertasDisparados}! Reiniciou novo ciclo de 5 min.`;
+          } else {
+            restante = 0;
+            clearInterval(intervalo);
+            intervalo = null;
+            document.getElementById("status").textContent = `Alerta #${alertasDisparados} disparado! Ciclo concluído.`;
+          }
+        }
+        atualizarTela();
+      }, 1000);
+    }
+
+    function parar() {
+      clearInterval(intervalo);
+      intervalo = null;
+      restante = DURACAO_SEGUNDOS;
+      atualizarTela();
+      document.getElementById("status").textContent = "Parado";
+    }
+
+    atualizarTela();
+  </script>
+</body>
+</html>
